@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+
+  <!-- O SDK deixa o wwwroot fora do binário único; aqui ele entra junto (as cópias soltas na pasta de publicação são dispensáveis) -->
+  <Target Name="BundleWwwroot" AfterTargets="PrepareForBundle" Condition="'$(PublishSingleFile)' == 'true'"
+          DependsOnTargets="CopyStaticWebAssetsToPublishDirectory;CopyStaticWebAssetsEndpointsManifest">
+    <ItemGroup>
+      <SiteFile Include="$(PublishDir)wwwroot/**" Prefix="wwwroot/" />
+      <SiteFile Include="$(PublishDir)$(TargetName).staticwebassets.endpoints.json" />
+      <FilesToBundle Include="@(SiteFile)" RelativePath="%(SiteFile.Prefix)%(SiteFile.RecursiveDir)%(SiteFile.Filename)%(SiteFile.Extension)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

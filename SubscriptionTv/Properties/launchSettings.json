@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "SubscriptionTv": {
+      "commandName": "Project",
+      "commandLineArgs": "../subscriptions.csv",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" }
+    }
+  }
+}

@@ -1,0 +1,108 @@
+@page "/"
+@implements IDisposable
+@inject Feeds Feeds
+@inject IJSRuntime JS
+
+<main>
+    <form class="controls" @onsubmit="Load">
+        <label>
+            Últimos
+            <input type="number" min="1" max="60" @bind="days" />
+            dias
+        </label>
+        <label>
+            Ordem
+            <select @onchange="ChangeOrder">
+                <option value="new">Mais novos primeiro</option>
+                <option value="old">Mais antigos primeiro</option>
+            </select>
+        </label>
+        <button type="submit" disabled="@loading">@(loading ? "Carregando…" : "Carregar")</button>
+    </form>
+
+    @if (current is { } now)
+    {
+        <div @ref="playerHost"></div>
+        <div class="now">
+            <button type="button" @onclick="() => Step(-1)" aria-label="Vídeo anterior">⏮</button>
+            <div>
+                <strong>@now.Title</strong>
+                <span>@Details(now)</span>
+            </div>
+            <button type="button" @onclick="() => Step(1)" aria-label="Próximo vídeo">⏭</button>
+        </div>
+    }
+
+    @if (queue.Count > 0)
+    {
+        <p>@queue.Count vídeos na fila</p>
+        <ol class="queue">
+            @foreach (var v in queue)
+            {
+                <li>
+                    <button type="button" class="@(v == current ? "active" : null)" @onclick="() => current = v">
+                        <strong>@v.Title</strong>
+                        <span>@Details(v)</span>
+                    </button>
+                </li>
+            }
+        </ol>
+    }
+    else if (!loading)
+    {
+        <p>Escolha o período e clique em Carregar.</p>
+    }
+</main>
+
+@code {
+    int days = 7;
+    bool oldestFirst;
+    bool loading;
+    List<Video> queue = [];
+    Video? current;
+
+    ElementReference playerHost;
+    string? shownId;
+    IJSObjectReference? player;
+    DotNetObjectReference<Home>? self;
+
+    async Task Load()
+    {
+        loading = true;
+        var videos = await Feeds.GetVideos(DateTimeOffset.UtcNow.AddDays(-days));
+        if (oldestFirst) videos.Reverse();
+        queue = videos;
+        current = queue.FirstOrDefault();
+        loading = false;
+    }
+
+    void ChangeOrder(ChangeEventArgs e)
+    {
+        oldestFirst = (string?)e.Value == "old";
+        queue.Reverse();
+    }
+
+    /// <summary>Também chamado pelo player.js quando o vídeo acaba ou dá erro.</summary>
+    [JSInvokable]
+    public void Step(int delta)
+    {
+        if (current is null || queue.ElementAtOrDefault(queue.IndexOf(current) + delta) is not { } next) return;
+        current = next;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (current?.Id == shownId) return;
+        shownId = current?.Id;
+        if (shownId is not { } id) return;
+        player ??= await JS.InvokeAsync<IJSObjectReference>("import", "./player.js");
+        self ??= DotNetObjectReference.Create(this);
+        await player.InvokeVoidAsync("show", playerHost, id, self);
+    }
+
+    static string Details(Video v) =>
+        $"{v.Channel} · {v.Published.ToLocalTime().ToString("dd/MM HH:mm", CultureInfo.InvariantCulture)}";
+
+    public void Dispose() => self?.Dispose();
+}

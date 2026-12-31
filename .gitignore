@@ -1,2 +1,6 @@
 # lista pessoal de inscrições (Google Takeout)
 subscriptions.csv
+
+bin/
+obj/
+publish/
